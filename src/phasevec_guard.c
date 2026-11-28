@@ -1,5 +1,5 @@
 /*
- * pg_phasevec 0.20.0: the one way phasevec runs code that is not its own (see phasevec_guard.h).
+ * The one way phasevec runs code that is not its own (see phasevec_guard.h).
  *
  * The guard is a sealed room. What it is, and why each part:
  *
@@ -13,12 +13,11 @@
  * - A security-restricted operation and transaction_read_only: no SET ROLE, no temporary objects, no writes.
  * - A whole settings state that is not the caller's. A recipe renders with every setting that can change what a value
  *   reads, prints or computes at its default, and DateStyle ISO, TimeZone UTC, search_path pg_catalog, ... pinned on top:
- *   the same text whoever calls it from whatever session. A proof does not run in its verifier's session at all
- *   (0.20.0, eighth review): it runs in a session of its own, a new session of its author (phasevec_truth.c), with
- *   what was in effect where it was asserted on top, as its author had it (guard_env_now). Until then it
- *   ran in the verifier's session, and each review found one more piece of that session that decided verdicts: its
- *   temporary objects, its settings' values, which custom placeholders it had, its uncommitted writes and DDL, its
- *   session_user, its application_name.
+ *   the same text whoever calls it from whatever session. A proof does not run in its verifier's session at all:
+ *   it runs in a session of its own, a new session of its author (phasevec_truth.c), with what was in effect where
+ *   it was asserted on top, as its author had it (guard_env_now). In the verifier's session the verdict would depend
+ *   on that session: its temporary objects, its settings' values, which custom placeholders it had, its uncommitted
+ *   writes and DDL, its session_user, its application_name.
  * - Nothing that existed before it is in reach. The session's open cursors: those pg_cursors lists are frozen while it
  *   runs, a query begun before it cannot be run inside it, and FETCH, MOVE and CLOSE take only cursors opened inside
  *   it (a recipe read a superuser's open cursor over a table its owner could not read, and NOTIFYed the rows out). The
@@ -32,17 +31,17 @@
  *   txid_current and pg_current_xact_id, which give the session's transaction an id no rollback takes back.
  *   The session's temporary objects: pg_temp is searched last, and every temporary object a query uses is refused,
  *   by what the query depends on, however it is reached (named, found through search_path, inherited from, inside a
- *   SQL function, in a plan cached before the guard ran: guard_analyze, guard_plan). Until the fourth review a
- *   verifier's temporary table named like the author's took its place in the proof; until the fifth its temporary
- *   view, type, domain or operator did. (A proof's own session has none.)
+ *   SQL function, in a plan cached before the guard ran: guard_analyze, guard_plan). Otherwise a
+ *   verifier's temporary table, view, type, domain or operator named like the author's would take its place in the
+ *   proof. (A proof's own session has none.)
  * - Nothing it keeps outlives what it was kept for: a guard and a pin (the settings and cursors a call reads once)
  *   end with their subtransaction and with their transaction, however they end (guard_subxact, guard_xact).
- * - (twenty-second review, RT22P-UPD-1) A recipe renders a row's text, or nothing. An error that is not the recipe's
+ * - A recipe renders a row's text, or nothing. An error that is not the recipe's
  *   own (guard_error_not_its_own: a lock another session holds, a deadlock, a cancel, the server short of a resource)
  *   raised while it renders ends the render with that error, even when the recipe, or a function it calls, caught it
  *   (an EXCEPTION clause) and went on to return a text of its own (guard_saw_error, guard_leave). That text is no
- *   reader's: until this review the update to 0.20.0, which reads under a lock_timeout of 1 ms, noted it for every
- *   row, and bound to it the claims it retired.
+ *   reader's: otherwise the update to 0.20.0, which reads under a lock_timeout of 1 ms, would note it for every row
+ *   and bind to it the claims it retires.
  */
 #include "postgres.h"
 
@@ -239,8 +238,8 @@ placeholder(const struct config_generic *g)
 
 /*
  * A setting's value as text, current or default; NULL for a string that is NULL (a placeholder's value until it is
- * given one, and its default). Until the seventh review a NULL placeholder read as '' here, as current_setting shows
- * it: one that existed read as at its default, and nothing told a placeholder that exists from one that does not.
+ * given one, and its default). current_setting shows such a placeholder as '', and then nothing tells a placeholder
+ * that exists from one that does not.
  * buf: 64 bytes.
  */
 static const char *
@@ -295,7 +294,7 @@ set_one(const char *name, const char *value)
 }
 
 /*
- * SAVE-set one setting the author's session had, with the author's own rights (seventeenth review): as if the author
+ * SAVE-set one setting the author's session had, with the author's own rights: as if the author
  * set it (PGC_USERSET, the author as the role that set it), so PostgreSQL decides as it would in the author's own
  * session: a superuser-only setting (PGC_SUSET) only for a superuser, or a role granted SET on it (pg_parameter_acl),
  * and a placeholder whose library loads later in the proof's session by that library's definition (a superuser-only
@@ -305,7 +304,7 @@ set_one(const char *name, const char *value)
  * proof's session, where it then took effect.
  */
 /*
- * (twentieth review, RT20P-ENV-1) A recorded setting is set again exactly, or the proof is not judged. Until this cut
+ * A recorded setting is set again exactly, or the proof is not judged. Until this cut
  * one PostgreSQL refused (the author lost the SET privilege it had through a role, by another role's REVOKE; the value
  * names an object its owner dropped since) was dropped with a WARNING, the proof ran with the author's default, and
  * its verdict was recorded for the claim's bind, which still names the setting: 'verified' for settings the proof
@@ -466,7 +465,7 @@ name_cmp(const void *a, const void *b)
 }
 
 /*
- * What a proof records of its author's session (0.20.0, eighth review): what that session changed over the
+ * What a proof records of its author's session: what that session changed over the
  * configuration every new session of it starts from (postgresql.conf, ALTER SYSTEM, ALTER DATABASE and ALTER ROLE
  * ... SET), which the proof's own session (a new session of its author) has anyway. A setting counts when the
  * session set it (SET, set_config, its startup options: a source from PGC_S_CLIENT up); a custom placeholder when the
@@ -482,7 +481,7 @@ session_made(const struct config_generic *g, GucSource source)
 }
 
 /*
- * May the author set this setting itself? (seventeenth review) A setting its session has that the author could not
+ * May the author set this setting itself? A setting its session has that the author could not
  * set (a superuser's session SET it, and the author is the owner of a SECURITY DEFINER function it called) is not the
  * author's to have in its proof's session.
  */
@@ -495,7 +494,7 @@ author_may_set(const struct config_generic *g, Oid author)
 }
 
 /*
- * Is the value a setting has now the author's? (nineteenth review, R19-PRIV-1) A value is the author's when the role
+ * Is the value a setting has now the author's? A value is the author's when the role
  * that set it (PostgreSQL keeps it: srole) is the author or a role with the author's privileges: the author's own
  * session, a SET clause of a function the author owns (PostgreSQL sets it as the function's owner, once the call is
  * the owner's), a SET inside such a function, or the session of a role that could have asserted as the author anyway
@@ -522,7 +521,7 @@ authors_value(const struct config_generic *g, Oid author)
 }
 
 /*
- * (twentieth review, RT20M-2) A composite setting: one whose new value is made of the part a SET names and the rest of
+ * A composite setting: one whose new value is made of the part a SET names and the rest of
  * the value it replaces (SET DateStyle = ISO keeps the field order, DMY or MDY, the session had). PostgreSQL stamps
  * the merged value with the role of the last SET alone, so authors_value() took a wrapper's SET DateStyle = ISO over
  * its caller's 'SQL, DMY' for the author's 'ISO, DMY': a role without the author's privileges chose how the author's
@@ -699,10 +698,10 @@ apply_pins(void)
  * live in a memory context of its own under that transaction's, and it is taken off the stack when its call unpins
  * it, when its subtransaction is rolled back (its call ended in an error a savepoint or an exception block caught:
  * guard_subxact), and, all of them, when the transaction ends in any way (guard_xact). A subtransaction id is never
- * trusted alone: ids start over in every transaction, so a pin also names the transaction it belongs to. Until the
- * fourth review of 0.20.0 pins were cleared only when a transaction aborted: a pin left by a call whose error a
- * savepoint caught outlived a COMMIT, and the watch trigger of a later write inside a savepoint (the same
- * subtransaction id, in another transaction) took it, with its lists in freed memory: the server restarted.
+ * trusted alone: ids start over in every transaction, so a pin also names the transaction it belongs to. A pin
+ * cleared only when a transaction aborts would outlive a COMMIT when a savepoint caught its call's error, and the
+ * watch trigger of a later write inside a savepoint (the same subtransaction id, in another transaction) would take
+ * it, with its lists in freed memory, and crash the server.
  */
 typedef struct Pin
 {
@@ -906,7 +905,7 @@ thaw_to(int base)
 /* ------------------------------------------------------------------------- errors not the code's own -- */
 
 /*
- * (eleventh review) The classes of an error that come from the server or from other sessions, not from what the code
+ * The classes of an error that come from the server or from other sessions, not from what the code
  * computes: a connection (08), a transaction rolled back (40: serialization, deadlock), a resource of the server (53:
  * out of shared memory, out of memory, disk full), an operator's intervention (57: shutdown, cancel), a system error
  * (58), the configuration file (F0), a foreign-data wrapper (HV), an internal error (XX), and a lock another session
@@ -963,7 +962,7 @@ awaited_in(const char *context)
 static MemoryContext seen_cxt = NULL;
 
 /*
- * (twenty-second review, RT22P-UPD-1) On error_context_stack while a recipe runs: errfinish() calls it for every
+ * On error_context_stack while a recipe runs: errfinish() calls it for every
  * message raised below it, before any handler sees it, so an error the recipe catches is seen too. It notes the
  * first ERROR that is not the recipe's own (guard_error_not_its_own; a RAISE of the recipe's own code is its own, as
  * for a proof: not_a_verdict), and for a lock failure the relation the wait was for, which the server's own context
@@ -1079,7 +1078,7 @@ guard_enter(Guard *g, Oid role, GuardMode mode, const GuardEnv *env)
 				}
 				else
 				{
-					/* (twentieth review) not a setting phasevec sets again here (gone from this server): no verdict */
+					/* not a setting phasevec sets again here (gone from this server): no verdict */
 					env_replaying = env->name[i];
 					ereport(ERROR,
 							(errcode(ERRCODE_UNDEFINED_OBJECT),
@@ -1160,7 +1159,7 @@ guard_leave(Guard *g)
 	unwind_one();
 
 	/*
-	 * (twenty-second review, RT22P-UPD-1) The recipe ran to its end, but an error not its own was raised inside it and
+	 * The recipe ran to its end, but an error not its own was raised inside it and
 	 * caught there: what it returned is not the row's text. The error it caught is raised again, with its code (a
 	 * lock_not_available is retried by the update's step, phasevec._update_step, as one the recipe did not catch).
 	 */
@@ -1188,13 +1187,12 @@ guard_leave(Guard *g)
 }
 
 /*
- * An error out of code phasevec ran, as it leaves the guards it went through. (twenty-third review, RT23P-UPD-3) Out
- * of a recipe, the codes that are not a recipe's own (guard_error_not_its_own) are the server's: a recipe's own RAISE
+ * An error out of code phasevec ran, as it leaves the guards it went through. Out of a recipe, the codes that are not a recipe's own (guard_error_not_its_own) are the server's: a recipe's own RAISE
  * of one (55P03, 40001, 57014, ...) comes out as its own error (P0001, its code in the DETAIL), and an error of its own
  * that it raised after it caught one of the server's comes out as that one (as guard_leave does when it returns).
- * Until this review a recipe that raised 55P03 was retried by the update as a lock failure and blamed on "another
- * session", and one that caught the update's lock failure and raised an error of its own stopped the update as if
- * its rows could not be rendered.
+ * Otherwise a recipe that raises 55P03 would be retried by the update as a lock failure and blamed on "another
+ * session", and one that catches the update's lock failure and raises an error of its own would stop the update as
+ * if its rows could not be rendered.
  */
 ErrorData *
 guard_catch(int mark, MemoryContext cxt)
@@ -1240,7 +1238,7 @@ guard_catch(int mark, MemoryContext cxt)
 		e->detail = e->detail ? psprintf("%s\n%s", e->detail, note) : note;
 		e->sqlerrcode = ERRCODE_RAISE_EXCEPTION;
 	}
-	/* a lock failure in a recipe, caught or not: the relation it waited for (twenty-second review) */
+	/* a lock failure in a recipe, caught or not: the relation it waited for */
 	if (e->sqlerrcode == ERRCODE_LOCK_NOT_AVAILABLE && e->table_name == NULL)
 	{
 		char	   *nsp;
@@ -1312,9 +1310,9 @@ static ProcessUtility_hook_type prev_utility = NULL;
 /*
  * The session's temporary objects are the session's, as its cursors are: whoever runs the code made them, not the
  * code's author or owner. None can be made inside a guard (it is a security-restricted operation), and none may be
- * used there. Until the fifth review only temporary tables and functions were refused, by the kind of range-table
- * entry they came in: a temporary view (a subquery entry since PostgreSQL 16), a temporary type, domain, operator or
- * collation went through, and the verifier's own objects decided a proof.
+ * used there. Refusing only temporary tables and functions, by the kind of range-table entry they come in, is not
+ * enough: a temporary view (a subquery entry since PostgreSQL 16), type, domain, operator or collation would go
+ * through, and the verifier's own objects would decide a proof.
  *
  * So the refusal goes by what a query depends on, not by how it names it: every query parsed inside a guard
  * (guard_analyze) is walked for the objects it uses, as PostgreSQL walks a view's query to decide whether the view is
@@ -1420,8 +1418,8 @@ refuse_if_temp(Oid classId, Oid objectId)
 
 /*
  * The walk over what a query can name. PostgreSQL 18 has no collectDependenciesOfExpr(), and PostgreSQL 19's does not
- * record every type a query uses (in the sixth review the RETURNING type of JSON_VALUE and JSON_QUERY went past it, as
- * past this walk, which had no case for them): on 19 both run. A type is followed to its domain's base type and its
+ * record every type a query uses (the RETURNING type of JSON_VALUE and JSON_QUERY is one it misses): on 19 both
+ * run. A type is followed to its domain's base type and its
  * array's element type.
  */
 static void
@@ -1744,9 +1742,9 @@ note_plan_outside(Query *query, const char *source)
 	 * A statement the client sent (its text is the one the server is running: debug_query_string, also for a
 	 * protocol-level prepared statement it binds) is planned for that statement alone, and no code in a guard can run
 	 * its plan: only a statement of a function's body (PL/pgSQL, SQL), kept in the plan cache, can be used again
-	 * there. Until the sixth review every statement marked the session, and a session that wrote to its temporary
-	 * table in each transaction threw away every cached plan (the watch trigger's, its own prepared statements) at
-	 * the next write to a watched table: 5.5 times the latency of a single-row write.
+	 * there. If every statement marked the session, a session that writes to its temporary table in each
+	 * transaction would throw away every cached plan (the watch trigger's, its own prepared statements) at the next
+	 * write to a watched table.
 	 */
 	if (source != NULL && source == debug_query_string)
 		return;

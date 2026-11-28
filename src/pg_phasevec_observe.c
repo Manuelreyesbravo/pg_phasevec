@@ -1,5 +1,5 @@
 /*
- * pg_phasevec 0.20.0: the watch trigger's entry point, a library of its own.
+ * The watch trigger's entry point, a library of its own.
  *
  * From 0.20.0 the watch trigger phasevec._observe() is C (src/phasevec_truth.c, phasevec_observe). A session that
  * loaded pg_phasevec's library before ALTER EXTENSION pg_phasevec UPDATE keeps that older library, which has no

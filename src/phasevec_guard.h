@@ -1,5 +1,5 @@
 /*
- * pg_phasevec 0.20.0: the one way phasevec runs code that is not its own.
+ * The one way phasevec runs code that is not its own.
  *
  * A watch's recipe is the table owner's SQL (and through casts, functions and operators, code the table owner
  * controls); a proof is its author's. Everything phasevec runs of either goes through guard_enter()/guard_leave():
@@ -51,9 +51,9 @@ extern int	guard_mark(void);
 extern ErrorData *guard_catch(int mark, MemoryContext cxt);
 
 /*
- * An error that comes from the server or another session, not from what the code computes (eleventh review). A
- * proof that ends in one is not judged; a recipe in which one is raised renders no text, even if it catches it
- * (twenty-second review): guard_leave() raises it again.
+ * An error that comes from the server or another session, not from what the code computes. A
+ * proof that ends in one is not judged; a recipe in which one is raised renders no text, even if it catches it:
+ * guard_leave() raises it again.
  */
 extern bool guard_error_not_its_own(int sqlerrcode);
 
@@ -63,7 +63,7 @@ extern void guard_unpin_settings(int nest);
 extern bool guard_active(void);
 
 /*
- * (sixteenth review) phasevec's own statements: the same pins (search_path pg_catalog, pg_temp; TimeZone UTC;
+ * phasevec's own statements: the same pins (search_path pg_catalog, pg_temp; TimeZone UTC;
  * DateStyle, IntervalStyle, extra_float_digits, bytea_output, the lc_* that format, standard_conforming_strings, ...)
  * and transform_null_equals off, in a nest level of their own. Every become() (phasevec_truth.c) opens one: no
  * statement phasevec runs as its owner resolves a name, or computes a value, through its caller's or a proof's
@@ -84,7 +84,7 @@ extern const char *guard_env_spent(char **base, int nbase, const GuardEnv *env);
 /*
  * The settings state a proof records: what this session changed over the configuration a new session of it starts
  * from (every replayable setting it set, every custom placeholder it made, its application_name), as it is in effect
- * at the call (the SET clause of a function it is inside included: nineteenth review), only what `author` may set
+ * at the call (the SET clause of a function it is inside included), only what `author` may set
  * itself, and only what the author or a role with its privileges set (a caller without them sets nothing of it).
  */
 extern ArrayType *guard_env_now(Oid author);
@@ -92,7 +92,7 @@ extern ArrayType *guard_env_now(Oid author);
 extern GuardEnv *guard_env_from(ArrayType *arr);
 
 /*
- * (twentieth review, RT20P-ENV-1) A GUARD_AUTHOR guard sets every recorded setting again exactly, or raises: in the
+ * A GUARD_AUTHOR guard sets every recorded setting again exactly, or raises: in the
  * PG_CATCH of the code that entered it, guard_env_unreplayed() names the setting refused (NULL: the error is not
  * that). After a proof, guard_env_kept() names a recorded setting a library the proof loaded did not keep (NULL: all
  * kept). Either way the proof is not judged.

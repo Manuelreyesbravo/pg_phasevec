@@ -1,5 +1,5 @@
 /*
- * pg_phasevec 0.9.0: the database asks the watch's sealed reader for a question's codes.
+ * The database asks the watch's sealed reader for a question's codes.
  *
  * phasevec._ask(watch, request) connects to <phasevec.socket_dir>/<watch>.sock, the socket the
  * reader of that watch serves (phasevec-reader --serve), sends one JSON line and returns the one
@@ -30,7 +30,7 @@ extern bool phasevec_shared_ivf_cache;	/* phasevec_ivf.c */
 extern int	phasevec_shared_ivf_cache_mb;	/* phasevec_ivf.c */
 extern bool phasevec_delta_cache;	/* phasevec_ivf.c */
 
-/* The copy shared by every backend needs PostgreSQL 19 (GetNamedDSA): on 18 it stays off (0.17.0). */
+/* The copy shared by every backend needs PostgreSQL 19 (GetNamedDSA): on 18 it stays off. */
 static bool
 check_shared_ivf_cache(bool *newval, void **extra, GucSource source)
 {
@@ -219,7 +219,7 @@ phasevec_ask(PG_FUNCTION_ARGS)
 }
 
 /*
- * 0.12.0: phasevec._npu_ask(watch, "k v0,...,v255") asks phasevec-npu, the server that keeps the watch's
+ * phasevec._npu_ask(watch, "k v0,...,v255") asks phasevec-npu, the server that keeps the watch's
  * copy on the NPU, at <phasevec.socket_dir>/<watch>.npu.sock. One line per result, "key<TAB>score<TAB>hash",
  * up to a blank line. phasevec.find_npu() validates and completes what it says; nothing else calls this.
  */

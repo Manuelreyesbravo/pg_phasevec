@@ -11,7 +11,7 @@
  *        there ASYMMETRICALLY (the question's int8 code against the reading's 256 sign bits, through
  *        a 32 x 256 table built per question), keeps the best m, reranks them by the int8 cosine
  *        (the same score as phasevec.find) and returns the best kk WITH the text hash each code was
- *        read from. It decides nothing about freshness: find_v2 validates every candidate against
+ *        read from. It decides nothing about freshness: find_ivf validates every candidate against
  *        phasevec.sources in the caller's snapshot, so a stale list can cost recall, never provenance.
  *
  * 0.1 compared signs with signs (Hamming) and built k-majority centroids in Hamming: at 100k it
@@ -511,14 +511,14 @@ phasevec_ivf_build(PG_FUNCTION_ARGS)
  * list order, SOAR copies included); per reading ONCE its int8 code, text hash, 256-bit code and key.
  * It is a copy of phasevec.ivf_cents / phasevec.ivf_lists, which change only when phasevec.ivf_build rewrites them: the cache is
  * keyed by the phasevec.ivf_cents row's xmin and reloaded when it moves. It holds nothing about freshness:
- * find_v2 still validates every candidate against phasevec.sources in the caller's snapshot.
+ * find_ivf validates every candidate against phasevec.sources in the caller's snapshot.
  */
 typedef struct BIndex
 {
 	MemoryContext cx;
 	int32		watch;
-	Oid			rel;			/* the installation it belongs to: see cents_rel() (0.17.0) */
-	uint64		ver;			/* the copy's version: phasevec.ivf_cents.gen (0.10.0) or its xmin */
+	Oid			rel;			/* the installation it belongs to: see cents_rel() */
+	uint64		ver;			/* the copy's version: phasevec.ivf_cents.gen or its xmin */
 	int			k, dims, n;
 	float	   *cents;			/* k x dims */
 	int		   *lstart;			/* k + 1: where each list starts among the entries */
@@ -529,7 +529,7 @@ typedef struct BIndex
 	uint8	   *hash;			/* n x 32 */
 	char	   *keys;
 	int64	   *koff;			/* n + 1 */
-	bool		shared;			/* the arrays point into the shared copy (0.10.0), held by this query */
+	bool		shared;			/* the arrays point into the shared copy, held by this query */
 	int			slot;
 } BIndex;
 
@@ -558,13 +558,12 @@ have_added(void)
 }
 
 /*
- * Which installation of the extension a kept copy belongs to: the OID of phasevec.ivf_cents (0.17.0).
+ * Which installation of the extension a kept copy belongs to: the OID of phasevec.ivf_cents.
  * DROP EXTENSION and CREATE EXTENSION in one database start the watch ids and phasevec.ivf_gen over, and
- * a server that had not restarted still held the old installation's copy under the same (database,
- * watch, gen): find_ivf swept the OLD lists, their candidates failed validation against
- * phasevec.sources, and neighbours went missing without a word (found by the recall guard's own test:
- * 0.525 against 1.0). A relation's OID is not reused while the relation exists, so an old copy can no
- * longer match.
+ * a server that has not restarted would still hold the old installation's copy under the same (database,
+ * watch, gen): find_ivf would sweep the old lists, their candidates would fail validation against
+ * phasevec.sources, and neighbours would go missing without a word. A relation's OID is not reused while
+ * the relation exists, so an old copy cannot match.
  */
 static Oid
 cents_rel(void)
@@ -575,7 +574,7 @@ cents_rel(void)
 }
 
 /*
- * 0.20.0: the stored lists are read back as data, not trusted as memory. Since 0.19.0 they travel in pg_dump, so a
+ * The stored lists are read back as data, not trusted as memory. They travel in pg_dump, so a
  * restored, truncated or edited row reaches this loader: every blob is checked for NULL and for its exact length,
  * every count for its sign, and every key offset for its place inside the keys blob, before anything is copied.
  */
@@ -678,7 +677,7 @@ load_index(Oid rel, int32 watch, uint64 ver, int k, int dims, int n, bytea *cb)
 			elog(ERROR, "phasevec ivf: list %d outside 0..%d", l, k - 1);
 		lsize[l] = stored_count(SPI_tuptable->vals[r], SPI_tuptable->tupdesc, 2, watch, l);
 	}
-	/* the chunks absorbed since the build (0.10.0) add to their lists */
+	/* the chunks absorbed since the build add to their lists */
 	bsize = palloc(sizeof(int) * k);
 	memcpy(bsize, lsize, sizeof(int) * k);
 	added = have_added();
@@ -897,7 +896,7 @@ load_index(Oid rel, int32 watch, uint64 ver, int k, int dims, int n, bytea *cb)
 /* ------------------------------------------------------------------------- the shared copy -- */
 
 /*
- * 0.10.0: the index, once loaded by one backend, is published in a named DSA area (no
+ * The index, once loaded by one backend, is published in a named DSA area (no
  * shared_preload_libraries needed) and every other backend of the cluster sweeps that copy in place.
  * Measured before (sql/171 ycache_frio): the first find_ivf of a new connection paid 39-43 ms loading
  * its own copy at 100k, and every connection kept ~40 MB of it. A copy is keyed by database, watch and
@@ -907,7 +906,7 @@ load_index(Oid rel, int32 watch, uint64 ver, int k, int dims, int n, bytea *cb)
  * phasevec.shared_ivf_cache = off turns it off for the session.
  *
  * PostgreSQL 18 has the DSM registry but not GetNamedDSA (19), and its GetNamedDSMSegment and
- * LWLockNewTrancheId take other arguments. There the shared copy is not built (0.17.0): every backend
+ * LWLockNewTrancheId take other arguments. There the shared copy is not built: every backend
  * keeps its own, the path that already exists when the shared area has no room, and
  * phasevec.shared_ivf_cache is off and cannot be turned on. From 0.10.0 to 0.17.0 the library did not
  * compile on 18 at all, though META.json promised it.
@@ -925,9 +924,9 @@ typedef struct Slot
 {
 	bool		used, dead;
 	Oid			db;
-	Oid			rel;			/* the installation: see cents_rel() (0.17.0) */
+	Oid			rel;			/* the installation: see cents_rel() */
 	int32		watch;
-	uint64		ver;			/* the copy's version: phasevec.ivf_cents.gen (0.10.0) or its xmin */
+	uint64		ver;			/* the copy's version: phasevec.ivf_cents.gen or its xmin */
 	dsa_pointer blob;
 	Size		size;
 	int			refs;
@@ -1146,7 +1145,7 @@ publish_index(void)
 			}
 			/*
 			 * Other versions of the watch stay: a reader with an older snapshot still asks for the
-			 * old one, and killing it made readers of the two snapshots reload by turns (audit 22-10).
+			 * old one, and killing it made readers of the two snapshots reload by turns.
 			 * At most PER_WATCH of them: the least recently used goes.
 			 */
 			mine++;
@@ -1379,7 +1378,7 @@ question_of(VarBit *qv, ArrayType *qa)
 
 /* The index of a watch in g_ix, held until release_index(). Inside SPI. */
 /*
- * 0.20.0: the shape of a stored coarse index (phasevec.ivf_cents: k, dims, n), checked the same way wherever it is
+ * The shape of a stored coarse index (phasevec.ivf_cents: k, dims, n), checked the same way wherever it is
  * read (hold_index on every call, cache hit or not; ivf_absorb). Returns k.
  */
 static int
@@ -1429,8 +1428,8 @@ hold_index(int32 watch)
 	if (plan == NULL)
 	{
 		/*
-		 * The version a copy is keyed by: ivf_cents.gen, drawn from a sequence by every build and absorb
-		 * (0.10.0). The xmin was not enough: two changes in one transaction share it (audit of 22-10).
+		 * The version a copy is keyed by: ivf_cents.gen, drawn from a sequence by every build and absorb.
+		 * The xmin is not enough: two changes in one transaction share it.
 		 * With the SQL of 0.8.0/0.9.0 (no gen column) the xmin is used, as then.
 		 */
 		SPIPlanPtr	p = SPI_prepare(gen
@@ -1460,7 +1459,7 @@ hold_index(int32 watch)
 	else if (g_ix.k != ck || g_ix.dims != cdims || g_ix.n != cn)
 	{
 		/*
-		 * 0.20.0: the copy held (here or shared) was checked when it was loaded, under this version; a row that says
+		 * The copy held (here or shared) was checked when it was loaded, under this version; a row that says
 		 * another shape under the same version was edited behind the extension. Using either would mix two shapes
 		 * (ivf_absorb sized its lists from the row, grow_index from the copy: a write past the end of add[]).
 		 */
@@ -1601,7 +1600,7 @@ phasevec_ivf_sweep(PG_FUNCTION_ARGS)
 /* ------------------------------------------------------------------------------------ delta -- */
 
 /*
- * 0.10.0: the delta (readings recorded after the build, phasevec.ivf_dirty) scored here instead of in
+ * The delta (readings recorded after the build, phasevec.ivf_dirty) scored here instead of in
  * SQL. In SQL every delta row cost an unnest of its code and of the question's (~31 us at 256
  * dimensions, measured in b_100k: 1000 rows put 31 ms on a 0.9 ms question), so the index had to be
  * rebuilt every few dozen writes. Here: one pass over the delta's readings, the int8 cosine exactly as
@@ -1630,10 +1629,9 @@ by_delta_score(const void *x, const void *y)
 }
 
 /*
- * 0.11.0: the delta's rows kept between questions. Measured (sql/182, b_100k): with the 50 rows a burst of
- * writes leaves in the delta, asking for them again on every question (cursor, join ivf_dirty -> readings,
- * one tuple each) put 0.108 ms on a 0.62 ms question, while the delta changes a few dozen times a second
- * and is asked for thousands of times. Each backend keeps the rows it read; scoring is unchanged.
+ * The delta's rows kept between questions. The delta changes a few dozen times a second and is asked for
+ * thousands of times, so reading its rows again on every question (cursor, join ivf_dirty -> readings, one
+ * tuple each) costs more than keeping them. Each backend keeps the rows it read; scoring is unchanged.
  *
  * When a kept copy may be used: every statement that writes phasevec.readings or phasevec.ivf_dirty marks
  * its transaction (statement trigger delta_touch, ENABLE ALWAYS). Such a transaction counts itself in
@@ -1678,7 +1676,7 @@ static bool g_xact_cb = false;
 static struct
 {
 	bool		valid;
-	Oid			rel;			/* the installation: see cents_rel() (0.17.0) */
+	Oid			rel;			/* the installation: see cents_rel() */
 	int32		watch;
 	int32		reader;
 	int			nq;
@@ -2016,7 +2014,7 @@ phasevec_ivf_delta(PG_FUNCTION_ARGS)
 /* ----------------------------------------------------------------------------------- absorb -- */
 
 /*
- * 0.10.0: the delta absorbed into the lists, without k-means. Each delta reading the caller's
+ * The delta absorbed into the lists, without k-means. Each delta reading the caller's
  * snapshot can see (its txid visible in the pg_snapshot passed as text) gets a new ordinal after the
  * index's n, is assigned to its nearest list and (SOAR) a second one by the build's own rule, against
  * the centroids as they are, and is appended to those lists. The lists' older entries for the same
@@ -2060,7 +2058,7 @@ grow_index(const Absorbed *ab, size_t na, int n0, int k, int dims, BIndex *nx)
 	int64		ne = 0, kold, kadd = 0;
 
 	/*
-	 * 0.20.0: the assignments in ab[] were made against the centroids absorb read (k lists of dims); the held copy
+	 * The assignments in ab[] were made against the centroids absorb read (k lists of dims); the held copy
 	 * is grown only if it is that same index. Each assignment is checked against k as well.
 	 */
 	if (g_ix.n != n0 || g_ix.k != k || g_ix.dims != dims)
@@ -2085,7 +2083,7 @@ grow_index(const Absorbed *ab, size_t na, int n0, int k, int dims, BIndex *nx)
 	for (int j = 0; j < k; j++)
 		nx->lstart[j + 1] = nx->lstart[j] + (g_ix.lstart[j + 1] - g_ix.lstart[j]) + add[j];
 	ne = nx->lstart[k];
-	/* copied: the shared copy they come from is released before the grown one is published (audit 22-10) */
+	/* copied: the shared copy they come from is released before the grown one is published */
 	nx->cents = palloc(sizeof(float) * k * dims);
 	memcpy(nx->cents, g_ix.cents, sizeof(float) * k * dims);
 	nx->edoc = MemoryContextAllocHuge(CurrentMemoryContext, sizeof(int32) * (ne ? ne : 1));
@@ -2279,7 +2277,7 @@ phasevec_ivf_absorb(PG_FUNCTION_ARGS)
 		elog(ERROR, "phasevec ivf: more than 2^31 readings");
 
 	/*
-	 * The grown index, built from the copy in memory before the lists change (0.10.0): published below
+	 * The grown index, built from the copy in memory before the lists change: published below
 	 * under the xmin this absorb gives phasevec.ivf_cents, so no backend has to read the lists again.
 	 */
 	{
@@ -2288,8 +2286,8 @@ phasevec_ivf_absorb(PG_FUNCTION_ARGS)
 
 	/*
 	 * The row's shape is checked against the copy of its version wherever it is read, with the shared cache or
-	 * without (until the sixth review only with it: on PostgreSQL 18, where it is compiled out, an edited row was
-	 * absorbed in its own shape); the grown index is only for the shared cache.
+	 * without (on PostgreSQL 18 the shared cache is compiled out, and an edited row would otherwise be absorbed in
+	 * its own shape); the grown index is only for the shared cache.
 	 */
 	if (na > 0)
 	{
@@ -2306,7 +2304,7 @@ phasevec_ivf_absorb(PG_FUNCTION_ARGS)
 		PG_END_TRY();
 	}
 	/*
-	 * Each list that gains entries gets ONE new row in phasevec.ivf_added (0.10.0): nothing is rewritten.
+	 * Each list that gains entries gets ONE new row in phasevec.ivf_added: nothing is rewritten.
 	 * Until then every touched list (~130 kB of TOAST) was rewritten to add a few entries: 50 readings cost
 	 * 88-237 ms and 8-20 MB of WAL (b_100k, 22-10).
 	 */
@@ -2443,9 +2441,8 @@ phasevec_ivf_absorb(PG_FUNCTION_ARGS)
 /* -------------------------------------------------------------------------------------- find -- */
 
 /*
- * 0.10.0: find_ivf's work in one C call. Measured (sql/174, the concurrency probe of 22-10): the sweep
- * alone answers 26,040 questions a second with 16 clients and find_ivf 12,784, below pgvector's 15,856;
- * the SQL validation around the sweep cost as much as the sweep. Here the sweep's kk best and the
+ * find_ivf's work in one C call. The SQL validation around the sweep costs as much as the sweep itself,
+ * so here the sweep's kk best and the
  * delta's kk best are validated in ONE prepared statement per backend, against phasevec.readings (the
  * watch's reader, read from that very text) and phasevec.sources (that text is still the row's), in the
  * caller's snapshot as before; each key keeps its best valid score, and the k best come back, ordered
@@ -2477,8 +2474,8 @@ found_cmp(const void *x, const void *y)
 static SPIPlanPtr g_validate = NULL;
 
 /*
- * 0.14.0: a replaced, expired or refuted key is never served (expired at the moment of reading, clock_timestamp():
- * twelfth review; now() is when the reader's transaction began). The same library serves databases still on 0.12 or
+ * A replaced, expired or refuted key is never served (expired at the moment of reading, clock_timestamp():
+ * now() is when the reader's transaction began). The same library serves databases still on 0.12 or
  * 0.13 (no phasevec.truth): the truth filter goes in only where the table exists, and the plan is prepared again
  * when that changes (an ALTER EXTENSION ... UPDATE seen by a live backend).
  */
@@ -2493,7 +2490,7 @@ static int	g_validate_truth = 0;	/* 0: no phasevec.truth; 1: it; 2: and _claim_d
 	" WHERE NOT EXISTS (SELECT 1 FROM phasevec.truth tr WHERE tr.watch = $1 AND tr.key = c.key " \
 	"  AND (tr.verdict IN ($q$replaced$q$, $q$refuted$q$) OR tr.expires_at <= clock_timestamp()))"
 /*
- * 0.20.0 (package review, RT29PA-DEAD-VERDICT): a dead claim (its row is gone, another is under its
+ * A dead claim (its row is gone, another is under its
  * key: phasevec._claim_dead) hides nothing, as in every other read path. Where the function is not
  * there yet (0.19.0 and older, served by this library until ALTER EXTENSION ... UPDATE) the filter
  * is the one above.
@@ -2693,12 +2690,10 @@ phasevec_ivf_find(PG_FUNCTION_ARGS)
 }
 
 /*
- * phasevec.find_ivf itself (0.10.0): find_v2's contract of 0.8.0 -- the same checks, the same
- * messages, the same coverage refusal (computed by the same SQL, so its rounding is the same), the
- * same columns and scores -- in one C call with prepared plans. One deliberate difference: an
- * explicit NULL k, m or code is an error now (0.8.0 let some through by accident: a NULL p_partial
- * skipped the coverage refusal), and a NULL nprobe means the default, 16. The PL/pgSQL version cost a
- * quarter of the throughput with 16 clients (the probe of 22-10).
+ * phasevec.find_ivf itself, in one C call with prepared plans: the same checks, messages and
+ * coverage refusal as the SQL of find (computed by the same SQL, so its rounding is the same), the
+ * same columns and scores. An explicit NULL k, m or code is an error, because a NULL p_partial would
+ * skip the coverage refusal; a NULL nprobe means the default, 16.
  */
 PG_FUNCTION_INFO_V1(phasevec_find_ivf);
 Datum
