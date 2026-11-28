@@ -3,7 +3,7 @@
 **A 0.x preview: vector search in PostgreSQL that notices when a row changed after it was
 embedded, and does not answer from the old embedding.**
 
-> **Status: 0.20.0, a 0.x preview.** pg_phasevec is research software by one author, offered for
+> **Status: 0.20.1, a 0.x preview.** pg_phasevec is research software by one author, offered for
 > evaluation by people comfortable reading PostgreSQL extensions. Its interfaces and on-disk
 > layout can still change between 0.x releases, and it has known open issues, listed under
 > [Known limits](#known-limits). Do not put data you cannot rebuild behind it yet. Reports and
@@ -294,7 +294,7 @@ The details, and why each step is there, are in [doc/review-history.md](doc/revi
 
 ## Known limits
 
-Open findings of the last red-team pass (round 30) against this code, not fixed in 0.20.0:
+Open findings of the last red-team pass (round 30) against this code, not fixed in 0.20.1:
 
 * **A writer's right can be checked before a wait and used after it.** A role that may `UPDATE`
   a row may claim it when its claim is dead; that right is computed before the claim's lock is

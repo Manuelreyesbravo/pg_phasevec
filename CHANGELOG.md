@@ -1,13 +1,24 @@
 # Changelog
 
-All dates are of the commit that set the version. 0.19.0 was never tagged; what it
-changed ships in 0.20.0. The review-by-review account, with the test that plays each finding, is
-in [doc/review-history.md](doc/review-history.md).
+All dates are of the commit that set the version. 0.19.0 was never tagged; what it changed ships in
+0.20.0. The review-by-review account, with the test that plays each finding, is in
+[doc/review-history.md](doc/review-history.md).
 
-## Unreleased
+## 0.20.1 -- RELEASE-DATE (preview)
 
+Nothing in the installed SQL changes: `ALTER EXTENSION pg_phasevec UPDATE` runs an empty script.
+
+* `find_ivf()` without the question's 256-bit code says so and names `p_q256`. It named
+  `find_v2`, which is not a function you can call.
+* A "not judged" message no longer names an internal review round.
+* The descriptions of `phasevec.shared_ivf_cache`, `phasevec.shared_ivf_cache_mb` and
+  `phasevec.delta_cache` in `pg_settings` no longer carry the version that added them.
+* The first line of the README, of `META.json` and of the `.control` comment says it is a 0.x
+  preview, and what it is for.
+* Comments in the C code say what the code does and why. Which review or version changed it is
+  in `doc/review-history.md`.
 * `fuzz/`: the model-based fuzzer of the claim lifecycle, with its spec, threat model and the
-  replays of the findings it was used on; run against 0.20.0 (fdd19cb). No code change.
+  replays of the findings it was used on; run against 0.20.0 (fdd19cb).
 
 ## 0.20.0 -- 2026-11-05 (preview, tagged v0.20.0 on 2026-11-12)
 
