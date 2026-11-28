@@ -1,5 +1,5 @@
 /*
- * pg_phasevec 0.8.0 (was phasevec_b 0.2, Track B). A coarse index over the codes pg_phasevec already stores, behind find_v2.
+ * A coarse index over the codes pg_phasevec already stores, behind find_ivf().
  *
  * build  spherical k-means in float over a sample (64 readings per list), every reading assigned by
  *        the dot of its int8 code with the centroids, plus a SECOND list per reading chosen as SOAR

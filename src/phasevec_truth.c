@@ -1,9 +1,9 @@
 /*
- * pg_phasevec 0.14.2: a proof with its own clock.
+ * A proof with its own clock.
  *
  * statement_timeout is armed when a top-level statement starts, so a PL/pgSQL verify() could not cut one slow proof
  * among many. Here the proof runs inside an internal subtransaction (always rolled back), read-only, with a timer of
- * its own (a USER_TIMEOUT). Before running, the planner estimates the proof (EXPLAIN): one above max_cost is refuted
+ * its own (a USER_TIMEOUT). Before running, its plan's estimated cost is read: one above max_cost is refuted
  * without running.
  *
  * 0.20.0: a verdict is about one claim, judged in one state, by one author, under one clock, and everything phasevec

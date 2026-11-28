@@ -51,17 +51,17 @@ void
 _PG_init(void)
 {
 	DefineCustomIntVariable("phasevec.shared_ivf_cache_mb",
-							"Memory the shared copies of the coarse indexes may hold, in MB (0.10.0)",
+							"Memory the shared copies of the coarse indexes may hold, in MB",
 							"Past it, unreferenced copies go least recently used first; an index larger than it stays private to each backend.",
 							&phasevec_shared_ivf_cache_mb, 1024, 16, 1024 * 1024, PGC_SUSET, GUC_UNIT_MB, NULL, NULL, NULL);
 	DefineCustomBoolVariable("phasevec.shared_ivf_cache",
-							 "Sweep the coarse index from the copy shared by every backend (0.10.0)",
-							 "Off: each connection loads and keeps its own copy, as before 0.10.0.",
+							 "Sweep the coarse index from the copy shared by every backend",
+							 "Off: each connection loads and keeps its own copy.",
 							 &phasevec_shared_ivf_cache, PG_VERSION_NUM >= 190000, PGC_USERSET, 0,
 							 check_shared_ivf_cache, NULL, NULL);
 	DefineCustomBoolVariable("phasevec.delta_cache",
-							 "Keep the coarse index's delta between questions (0.11.0)",
-							 "Off: every question reads the delta again, as before 0.11.0. The kept copy is used only while no write to readings or ivf_dirty has committed since it was read.",
+							 "Keep the coarse index's delta between questions",
+							 "Off: every question reads the delta again. The kept copy is used only while no write to readings or ivf_dirty has committed since it was read.",
 							 &phasevec_delta_cache, true, PGC_USERSET, 0, NULL, NULL, NULL);
 	DefineCustomStringVariable("phasevec.socket_dir",
 							   "Directory of the readers' sockets (<watch>.sock); empty: /run/user/<uid>/phasevec.",
