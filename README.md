@@ -310,7 +310,8 @@ Open findings of the last red-team pass (round 30) against this code, not fixed 
   authorship, not table privileges: audit the copy's roles and grants too.
 * **A lexical configuration is checked by its owner's name**, not OID: a `CREATEROLE` role that
   re-creates a departed owner's name, where it may create the configuration again, has its
-  configuration used; renaming the owner role stops lexical reading silently (RT29PL-3).
+  configuration used. After `ALTER ROLE ... RENAME` of the owner, the configuration is no
+  longer found and lexical readings come out empty, with no error or warning (RT29PL-3).
 * **The update with `lock_timeout = 0`** and any enabled `ddl_command_*` event trigger retries
   until `statement_timeout`; give it a `lock_timeout` (RT29PU-2).
 * **`supersede()` of another role's live claim by the table's owner keeps that claim's author**,
