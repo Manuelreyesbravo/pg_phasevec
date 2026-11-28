@@ -35,12 +35,11 @@
  *   proof. (A proof's own session has none.)
  * - Nothing it keeps outlives what it was kept for: a guard and a pin (the settings and cursors a call reads once)
  *   end with their subtransaction and with their transaction, however they end (guard_subxact, guard_xact).
- * - A recipe renders a row's text, or nothing. An error that is not the recipe's
- *   own (guard_error_not_its_own: a lock another session holds, a deadlock, a cancel, the server short of a resource)
- *   raised while it renders ends the render with that error, even when the recipe, or a function it calls, caught it
- *   (an EXCEPTION clause) and went on to return a text of its own (guard_saw_error, guard_leave). That text is no
- *   reader's: otherwise the update to 0.20.0, which reads under a lock_timeout of 1 ms, would note it for every row
- *   and bind to it the claims it retires.
+ * - A recipe renders a row's text, or nothing. An error that is not the recipe's own (guard_error_not_its_own: a lock
+ *   another session holds, a deadlock, a cancel, the server short of a resource) raised while it renders ends the
+ *   render with that error, even when the recipe, or a function it calls, caught it (an EXCEPTION clause) and went on
+ *   to return a text of its own (guard_saw_error, guard_leave). That text is no reader's: otherwise the update to
+ *   0.20.0, which reads under a lock_timeout of 1 ms, would note it for every row and bind to it the claims it retires.
  */
 #include "postgres.h"
 
@@ -960,15 +959,14 @@ awaited_in(const char *context)
 static MemoryContext seen_cxt = NULL;
 
 /*
- * On error_context_stack while a recipe runs: errfinish() calls it for every
- * message raised below it, before any handler sees it, so an error the recipe catches is seen too. It notes the
- * first ERROR that is not the recipe's own (guard_error_not_its_own; a RAISE of the recipe's own code is its own, as
- * for a proof: not_a_verdict), and for a lock failure the relation the wait was for, which the server's own context
- * line names (the wait is over by now: GetAwaitedLock() is NULL; PostgreSQL 18 has no such line, and the relation
- * goes unnamed there). What it notes is acted on when the guard is left
- * (guard_leave, guard_catch). A copy of the error is read in a context of its own, except for a server short of a
- * resource (53), which is taken by its code alone (a copy could fail the same way): a message of that class only
- * logged also ends the render, the safe side.
+ * On error_context_stack while a recipe runs: errfinish() calls it for every message raised below it, before any
+ * handler sees it, so an error the recipe catches is seen too. It notes the first ERROR that is not the recipe's own
+ * (guard_error_not_its_own; a RAISE of the recipe's own code is its own, as for a proof: not_a_verdict), and for a lock
+ * failure the relation the wait was for, which the server's own context line names (the wait is over by now:
+ * GetAwaitedLock() is NULL; PostgreSQL 18 has no such line, and the relation goes unnamed there). What it notes is
+ * acted on when the guard is left (guard_leave, guard_catch). A copy of the error is read in a context of its own,
+ * except for a server short of a resource (53), which is taken by its code alone (a copy could fail the same way): a
+ * message of that class only logged also ends the render, the safe side.
  */
 static void
 guard_saw_error(void *arg)
@@ -1185,12 +1183,12 @@ guard_leave(Guard *g)
 }
 
 /*
- * An error out of code phasevec ran, as it leaves the guards it went through. Out of a recipe, the codes that are not a recipe's own (guard_error_not_its_own) are the server's: a recipe's own RAISE
- * of one (55P03, 40001, 57014, ...) comes out as its own error (P0001, its code in the DETAIL), and an error of its own
- * that it raised after it caught one of the server's comes out as that one (as guard_leave does when it returns).
- * Otherwise a recipe that raises 55P03 would be retried by the update as a lock failure and blamed on "another
- * session", and one that catches the update's lock failure and raises an error of its own would stop the update as
- * if its rows could not be rendered.
+ * An error out of code phasevec ran, as it leaves the guards it went through. Out of a recipe, the codes that are not a
+ * recipe's own (guard_error_not_its_own) are the server's: a recipe's own RAISE of one (55P03, 40001, 57014, ...) comes
+ * out as its own error (P0001, its code in the DETAIL), and an error of its own that it raised after it caught one of
+ * the server's comes out as that one (as guard_leave does when it returns). Otherwise a recipe that raises 55P03 would
+ * be retried by the update as a lock failure and blamed on "another session", and one that catches the update's lock
+ * failure and raises an error of its own would stop the update as if its rows could not be rendered.
  */
 ErrorData *
 guard_catch(int mark, MemoryContext cxt)

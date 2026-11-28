@@ -357,8 +357,8 @@ kept_plan(SPIPlanPtr *slot, const char *sql, int nargs, Oid *types)
  * and the read. Without it the catalog is read as of now (pending invalidations taken in) and no lock is taken: a
  * verifier does not read the table in its own session, and must not wait for it there (a third session's ACCESS
  * EXCLUSIVE lock; or an owner's ALTER TABLE queued behind it while the proof waits for that owner's claim row). Its
- * proofs' sessions read the table, with ONLY, and only rows
- * committed: a row a DEFERRABLE key lets one transaction hold under another's key is never theirs.
+ * proofs' sessions read the table, with ONLY, and only rows committed: a row a DEFERRABLE key lets one transaction hold
+ * under another's key is never theirs.
  */
 static const char *
 source_shape_problem(Oid relid, AttrNumber keyatt, bool at_watch, bool lock)
@@ -738,13 +738,12 @@ key_visible(const Target *t, Oid role, GuardMode mode, const GuardEnv *env, cons
 }
 
 /*
- * Does the role's row-level security let it UPDATE the row of
- * this key? The row is taken FOR KEY SHARE as the role, in the guard (a row-locking clause asks
- * for UPDATE on the table, and applies the role's SELECT and UPDATE USING policies, as an UPDATE
- * would), and let go at once: the guard's subtransaction is rolled back, the lock and whatever a
- * policy's function did with it. The guard makes the transaction read-only, which a row-locking
- * clause is not; only the statement below runs with it off. A row another transaction is deleting,
- * or changing the key of, is waited for, as a foreign key check waits. SPI connected.
+ * Does the role's row-level security let it UPDATE the row of this key? The row is taken FOR KEY SHARE as the role, in
+ * the guard (a row-locking clause asks for UPDATE on the table, and applies the role's SELECT and UPDATE USING
+ * policies, as an UPDATE would), and let go at once: the guard's subtransaction is rolled back, the lock and whatever a
+ * policy's function did with it. The guard makes the transaction read-only, which a row-locking clause is not; only the
+ * statement below runs with it off. A row another transaction is deleting, or changing the key of, is waited for, as a
+ * foreign key check waits. SPI connected.
  */
 static bool
 key_writable(const Target *t, Oid role, const char *key)
@@ -815,9 +814,8 @@ caller_writes(const Target *t, Oid owner, Oid caller, const char *key)
 }
 
 /*
- * phasevec._cluster(): this cluster's system
- * identifier, which every database of it and a physical replica share, and a cluster pg_upgrade
- * makes or one a dump is restored into do not. An author or a steward recorded elsewhere (and in
+ * phasevec._cluster(): this cluster's system identifier, which every database of it and a physical replica share, and a
+ * cluster pg_upgrade makes or one a dump is restored into do not. An author or a steward recorded elsewhere (and in
  * another installation, phasevec._here()) is no one here.
  */
 Datum
@@ -1230,9 +1228,8 @@ require_fresh_snapshots(void)
 }
 
 /*
- * And under a cost cap: p_max_cost above 0 (infinity: none). A
- * NaN or a negative cap was taken as no cap at all: a proof the planner estimated above any cap the
- * caller meant was run.
+ * And under a cost cap: p_max_cost above 0 (infinity: none). A NaN or a negative cap was taken as no cap at all: a
+ * proof the planner estimated above any cap the caller meant was run.
  */
 static void
 require_clock(int timeout_ms, double max_cost)
@@ -1333,8 +1330,8 @@ judge_row(const Target *target, const char *key, bool author_rls, Oid as_role, G
 
 		/*
 		 * A row that is gone or says something else is stale, not judged: the verdict stays bound to the text it
-		 * judged, and reads 'unproven' only while the row does not say it (_verdict). Writing 'unproven' over it would let
-		 * a writer that edits a row and puts it back erase a refutation until the claim is due again (p_every).
+		 * judged, and reads 'unproven' only while the row does not say it (_verdict). Writing 'unproven' over it would
+		 * let a writer that edits a row and puts it back erase a refutation until the claim is due again (p_every).
 		 */
 		if (!first->found)
 		{
@@ -1656,9 +1653,9 @@ phasevec_prove(PG_FUNCTION_ARGS)
 /* -------------------------------------------------------------------------------- the proof's own session -- */
 
 /*
- * A proof does not run in its verifier's session, whose pieces would decide verdicts: its temporary objects, its
- * settings' values, which custom placeholders it had, its uncommitted writes and DDL, its session_user, its
- * application_name. verify() and verify_one() judge in a session of the proof's own: a background worker connected to
+ * A proof does not run in its verifier's session, because that session's state would decide verdicts: its temporary
+ * objects, its settings' values, which custom placeholders it had, its uncommitted writes and DDL, its session_user,
+ * its application_name. verify() and verify_one() judge in a session of the proof's own: a background worker connected to
  * the database as the claim's author (BackgroundWorkerInitializeConnectionByOid, as a new session of the author
  * would: its session_user is the author, it has what postgresql.conf, ALTER SYSTEM and ALTER DATABASE/ROLE ... SET
  * give every new session of the author, its session_preload_libraries), with what its author's session had changed
@@ -1711,10 +1708,10 @@ phasevec_prove(PG_FUNCTION_ARGS)
  * - Only the proof's own logic decides its verdict: an error the server or another session causes is not an answer
  *   (not_a_verdict); nothing is judged, and the verdict stays until its horizon.
  *
- * A turn is spent by a session its author cannot end. Spent by the author's own session (the worker, connected as
- * the author) as it gets the claim, an author that terminates its own workers before they spend it
- * (pg_terminate_backend works on a role's own sessions) would keep its claims unspent at the head of the queue, and
- * no other author's claim would be tried again. So the turns of a verify() call's claims are spent by a session
+ * A turn is spent by a session its author cannot end. If the author's own session (the worker, connected as the
+ * author) spent it as it got the claim, an author that terminates its own workers first (pg_terminate_backend works on
+ * a role's own sessions) would keep its claims unspent at the head of the queue, and no other author's claim would be
+ * tried again. So the turns of a verify() call's claims are spent by a session
  * of the extension's owner, the keeper (one for the call, started when a claim first needs it), in a transaction of its
  * own committed before the claims are sent to their author's session; a claim that goes to a session of the owner
  * (a record of what the verifier found, a claim the owner asserted) is spent by that session. Whatever the author's
@@ -2512,9 +2509,9 @@ phasevec_proof_main(Datum arg)
 		PG_TRY();
 		{
 			/*
-			 * the claim's turn is spent first, in a transaction of its own (record_attempt), and here only by a session its
-			 * author cannot end: a session of the owner, or verify_one()'s (it names its claim); a verify() claim sent to
-			 * its author's session was spent by the call's keeper.
+			 * the claim's turn is spent first, in a transaction of its own (record_attempt), and here only by a session
+			 * its author cannot end: a session of the owner, or verify_one()'s (it names its claim); a verify() claim
+			 * sent to its author's session was spent by the call's keeper.
 			 */
 			if (every == NULL || sh->author == sh->owner)
 			{
@@ -2604,10 +2601,10 @@ phasevec_proof_main(Datum arg)
 				if (kind == MSG_JUDGE)
 				{
 					/*
-					 * A proof is judged, and its verdict recorded, only while its author is a role: the role is locked here
-					 * until this transaction commits (DROP ROLE takes it exclusively, so it waits for the verdict), and one
-					 * dropped before is found gone. Otherwise a call would go on running the proofs of a role dropped
-					 * mid-call, and stamp 'verified' in its name.
+					 * A proof is judged, and its verdict recorded, only while its author is a role: the role is locked
+					 * here until this transaction commits (DROP ROLE takes it exclusively, so it waits for the
+					 * verdict), and one dropped before is found gone. Otherwise a call would go on running the proofs
+					 * of a role dropped mid-call, and stamp 'verified' in its name.
 					 */
 					if (ready && sh->author != sh->owner)
 					{
@@ -2800,12 +2797,12 @@ proof_start(Oid owner, int32 watch, Oid author, char **why)
  * already). An ended one is waited for (`wait`: not on the way out of an error), up to PROOF_GRACE_MS, so that the
  * claim's row it took and its slot of max_worker_processes are free again for the session that records it.
  *
- * Safe to call again on what is left of it, at any point: each part is cleared before it is freed, and nothing that
- * can be interrupted runs while the session is the call's. A wait (it checks for interrupts) with the queues freed and
- * the session still in proof_cur would let a cancel reach the cleanup of verify(), which would free the queues again:
- * a stuck spinlock in shm_mq_detach_internal, a PANIC and a restart, at the hands of any role that may call verify().
- * So the session leaves the call's slot first and
- * waits in proof_leaving, which the cleanup of the call (proof_stop_all) ends and frees.
+ * Safe to call again on what is left of it, at any point: each part is cleared before it is freed, and nothing that can
+ * be interrupted runs while the session is the call's. A wait (it checks for interrupts) with the queues freed and the
+ * session still in proof_cur would let a cancel reach the cleanup of verify(), which would free the queues again: a
+ * stuck spinlock in shm_mq_detach_internal, a PANIC and a restart, at the hands of any role that may call verify(). So
+ * the session leaves the call's slot first and waits in proof_leaving, which the cleanup of the call (proof_stop_all)
+ * ends and frees.
  */
 static void
 proof_stop(ProofSession **slot, bool end_it, bool wait)
@@ -4150,9 +4147,9 @@ assert_claim(Oid owner, Oid author, Oid caller, Datum watch, Datum key, Datum pr
  * The settings a claim records for `author`: those in effect where assert() or adopt() is called, as the author has
  * them there (guard_env_now: a SET clause of the author's own function is the author's; what a role without the
  * author's privileges set is not recorded). PL/pgSQL, through which the claim is written (_assert_set), is loaded
- * first: a setting of it the session named before it was
- * loaded is then what PL/pgSQL's definition makes of it (a superuser-only one the session may not set is dropped, by
- * PostgreSQL, with a WARNING), not a placeholder recorded as it was before the load.
+ * first: a setting of it the session named before it was loaded is then what PL/pgSQL's definition makes of it (a
+ * superuser-only one the session may not set is dropped, by PostgreSQL, with a WARNING), not a placeholder recorded as
+ * it was before the load.
  */
 static ArrayType *
 claim_env(Oid author)
@@ -4195,12 +4192,11 @@ phasevec_assert(PG_FUNCTION_ARGS)
 
 /*
  * refute(), supersede(), unsupersede(): as SQL SECURITY DEFINER functions they would see only the owner, and any role
- * granted one could change any claim, on rows it cannot see (row-level security) or of a table it cannot read. So
- * each takes its
- * caller as assert() does (its current user), refuses one that may not read the watched table, and
- * tells the owner's SQL (_refute_set, _supersede_set, _unsupersede_set) whether the caller sees
- * each row it names; that SQL decides on the claim's row as it writes it (_claim_mine). claim_door:
- * the checks every one of them makes first; SPI connected after it.
+ * granted one could change any claim, on rows it cannot see (row-level security) or of a table it cannot read. So each
+ * takes its caller as assert() does (its current user), refuses one that may not read the watched table, and tells the
+ * owner's SQL (_refute_set, _supersede_set, _unsupersede_set) whether the caller sees each row it names; that SQL
+ * decides on the claim's row as it writes it (_claim_mine). claim_door: the checks every one of them makes first; SPI
+ * connected after it.
  */
 static void
 claim_door(FunctionCallInfo fcinfo, const char *fn, int nkeys, Target *t, Oid *caller, Oid *owner,
@@ -4425,10 +4421,9 @@ in_text_array(ArrayType *a, const char *s)
 }
 
 /*
- * phasevec.rebind(watch text DEFAULT NULL): after a copy of
- * the cluster that is not trusted as the original is, the table's owner (a superuser: every watch)
- * makes an orphan of every claim of the watch whose author is not the table's owner, and ends its
- * stewards (_rebind_set, as the extension's owner, checks the caller). Per watch, how many.
+ * phasevec.rebind(watch text DEFAULT NULL): after a copy of the cluster that is not trusted as the original is, the
+ * table's owner (a superuser: every watch) makes an orphan of every claim of the watch whose author is not the table's
+ * owner, and ends its stewards (_rebind_set, as the extension's owner, checks the caller). Per watch, how many.
  */
 Datum
 phasevec_rebind(PG_FUNCTION_ARGS)
@@ -4568,13 +4563,13 @@ phasevec_adopt(PG_FUNCTION_ARGS)
 		char		an[3] = {' ', keys ? ' ' : 'n', '\0'};
 
 		/*
-		 * The orphans are taken (FOR NO KEY UPDATE) as they are read, and each is read
-		 * again once its row is held (below): a refute() or an assert() that committed while adopt() waited for the
-		 * row made it no orphan, and it is left alone. Read with no lock, and asserted again from that read, a claim
-		 * refute() retired meanwhile would get its proof back (and verify() would serve it 'verified'), and a claim another
-		 * author asserted meanwhile would be replaced by the stale proof, in the adopter's name. The lock alone is not the
-		 * check: PostgreSQL re-reads a row it waited for, but
-		 * not the roles it was joined with (the orphan's author is found gone by a join).
+		 * The orphans are taken (FOR NO KEY UPDATE) as they are read, and each is read again once its row is held
+		 * (below): a refute() or an assert() that committed while adopt() waited for the row made it no orphan, and it
+		 * is left alone. Read with no lock, and asserted again from that read, a claim refute() retired meanwhile would
+		 * get its proof back (and verify() would serve it 'verified'), and a claim another author asserted meanwhile
+		 * would be replaced by the stale proof, in the adopter's name. The lock alone is not the check: PostgreSQL
+		 * re-reads a row it waited for, but not the roles it was joined with (the orphan's author is found gone by a
+		 * join).
 		 */
 		if (SPI_execute_with_args(ORPHANS_SQL "AND ($2 IS NULL OR x.key OPERATOR(pg_catalog.=) ANY ($2)) "
 								  "ORDER BY x.key FOR NO KEY UPDATE OF x",

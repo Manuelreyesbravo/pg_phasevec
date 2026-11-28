@@ -2441,13 +2441,12 @@ phasevec_ivf_absorb(PG_FUNCTION_ARGS)
 /* -------------------------------------------------------------------------------------- find -- */
 
 /*
- * find_ivf's work in one C call. The SQL validation around the sweep costs as much as the sweep itself,
- * so here the sweep's kk best and the
- * delta's kk best are validated in ONE prepared statement per backend, against phasevec.readings (the
- * watch's reader, read from that very text) and phasevec.sources (that text is still the row's), in the
- * caller's snapshot as before; each key keeps its best valid score, and the k best come back, ordered
- * as the SQL ordered them (score, then key in the database's collation). The checks and the coverage
- * refusal stay in phasevec.find_ivf.
+ * find_ivf's work in one C call. The SQL validation around the sweep costs as much as the sweep itself, so
+ * here the sweep's kk best and the delta's kk best are validated in ONE prepared statement per backend,
+ * against phasevec.readings (the watch's reader, read from that very text) and phasevec.sources (that text is
+ * still the row's), in the caller's snapshot as before; each key keeps its best valid score, and the k best
+ * come back, ordered as the SQL ordered them (score, then key in the database's collation). The checks and
+ * the coverage refusal stay in phasevec.find_ivf.
  */
 typedef struct Found
 {
@@ -2490,10 +2489,9 @@ static int	g_validate_truth = 0;	/* 0: no phasevec.truth; 1: it; 2: and _claim_d
 	" WHERE NOT EXISTS (SELECT 1 FROM phasevec.truth tr WHERE tr.watch = $1 AND tr.key = c.key " \
 	"  AND (tr.verdict IN ($q$replaced$q$, $q$refuted$q$) OR tr.expires_at <= clock_timestamp()))"
 /*
- * A dead claim (its row is gone, another is under its
- * key: phasevec._claim_dead) hides nothing, as in every other read path. Where the function is not
- * there yet (0.19.0 and older, served by this library until ALTER EXTENSION ... UPDATE) the filter
- * is the one above.
+ * A dead claim (its row is gone, another is under its key: phasevec._claim_dead) hides nothing, as in every
+ * other read path. Where the function is not there yet (0.19.0 and older, served by this library until ALTER
+ * EXTENSION ... UPDATE) the filter is the one above.
  */
 #define VALIDATE_TRUTH_ALIVE \
 	" WHERE NOT EXISTS (SELECT 1 FROM phasevec.truth tr WHERE tr.watch = $1 AND tr.key = c.key " \
