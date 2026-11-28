@@ -3525,7 +3525,7 @@ line_next(Line *l, Done *d)
 					}
 					line_done(l, d, OUT_NOT_JUDGED, h->spent ?
 							  "not judged: the proof's own session was ended before it began: nothing is judged, its turn "
-							  "is spent (twelfth review), and its verdict stays as it was until its horizon" :
+							  "is spent, and its verdict stays as it was until its horizon" :
 							  "not judged: the proof's own session ended before it began (see the server log): nothing is "
 							  "recorded, and it stays due");
 					return;
