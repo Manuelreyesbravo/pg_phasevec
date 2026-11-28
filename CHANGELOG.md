@@ -1,6 +1,6 @@
 # Changelog
 
-All dates are of the commit that set the version. 0.19.0 and 0.20.0 were never tagged; what they
+All dates are of the commit that set the version. 0.19.0 was never tagged; what it
 changed ships in 0.20.0. The review-by-review account, with the test that plays each finding, is
 in [doc/review-history.md](doc/review-history.md).
 
@@ -9,7 +9,7 @@ in [doc/review-history.md](doc/review-history.md).
 * `fuzz/`: the model-based fuzzer of the claim lifecycle, with its spec, threat model and the
   replays of the findings it was used on; run against 0.20.0 (fdd19cb). No code change.
 
-## 0.20.0 -- unreleased (preview)
+## 0.20.0 -- 2026-11-05 (preview, tagged v0.20.0 on 2026-11-12)
 
 A rewrite of the truth layer and of the update procedure, after twenty-eight internal reviews and
 red-team passes, and a package review. Upgrade with `ALTER EXTENSION pg_phasevec UPDATE` from
