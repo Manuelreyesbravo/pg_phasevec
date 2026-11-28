@@ -191,8 +191,8 @@ $f$;
 BEGIN READ ONLY;
 SET LOCAL ROLE pv_rp_reader;
 SELECT * FROM pg_temp.read_paths();
-      path      |                                       outcome                                       
-----------------+-------------------------------------------------------------------------------------
+      path      |                                    outcome                                    
+----------------+-------------------------------------------------------------------------------
  _verdict       | ok
  brief          | ok
  recall         | ok (P0001: phasevec: the question is empty)
@@ -200,7 +200,7 @@ SELECT * FROM pg_temp.read_paths();
  replacement    | ok
  truth_coverage | ok
  find           | ok
- find_ivf       | ok (P0001: phasevec: find_v2 sweeps the 256-bit codes: pass the question's code256)
+ find_ivf       | ok (P0001: phasevec: find_ivf needs the question's 256-bit code: pass p_q256)
  find_npu       | ok (P0001: phasevec: watch notes has no NPU copy of its current reader)
  alike          | ok
  find_hybrid    | ok (P0001: phasevec: watch notes is not read lexically)
@@ -215,8 +215,8 @@ COMMIT;
 BEGIN READ ONLY;
 SET LOCAL ROLE pv_rp_plain;
 SELECT * FROM pg_temp.read_paths();
-      path      |                                       outcome                                       
-----------------+-------------------------------------------------------------------------------------
+      path      |                                    outcome                                    
+----------------+-------------------------------------------------------------------------------
  _verdict       | ok
  brief          | ok
  recall         | ok (P0001: phasevec: the question is empty)
@@ -224,7 +224,7 @@ SELECT * FROM pg_temp.read_paths();
  replacement    | ok
  truth_coverage | ok
  find           | ok
- find_ivf       | ok (P0001: phasevec: find_v2 sweeps the 256-bit codes: pass the question's code256)
+ find_ivf       | ok (P0001: phasevec: find_ivf needs the question's 256-bit code: pass p_q256)
  find_npu       | ok (P0001: phasevec: watch notes has no NPU copy of its current reader)
  alike          | ok
  find_hybrid    | ok (P0001: phasevec: watch notes is not read lexically)

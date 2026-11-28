@@ -119,7 +119,7 @@ RESET phasevec.shared_ivf_cache;
 SELECT * FROM phasevec.find_ivf('nope', 0, code_of(1), 10, false, 200, signs_of(code_of(1)), 16);
 ERROR:  phasevec: no watch named nope
 SELECT * FROM phasevec.find_ivf('docs', 0, code_of(1), 10, false, 200, NULL, 16);
-ERROR:  phasevec: find_v2 sweeps the 256-bit codes: pass the question's code256
+ERROR:  phasevec: find_ivf needs the question's 256-bit code: pass p_q256
 SELECT * FROM phasevec.find_ivf('docs', 0, code_of(1), 0, false, 200, signs_of(code_of(1)), 16);
 ERROR:  phasevec: k must be in 1..1000 and m in k..100000
 -- maintained and rebuilt like a fresh 0.10.0

@@ -2773,7 +2773,7 @@ phasevec_find_ivf(PG_FUNCTION_ARGS)
 	if (k < 1 || k > 1000 || m < k || m > 100000)
 		ereport(ERROR, (errcode(ERRCODE_RAISE_EXCEPTION), errmsg("phasevec: k must be in 1..1000 and m in k..100000")));
 	if (PG_ARGISNULL(6))
-		ereport(ERROR, (errcode(ERRCODE_RAISE_EXCEPTION), errmsg("phasevec: find_v2 sweeps the 256-bit codes: pass the question's code256")));
+		ereport(ERROR, (errcode(ERRCODE_RAISE_EXCEPTION), errmsg("phasevec: find_ivf needs the question's 256-bit code: pass p_q256")));
 	if (!has_index)
 		ereport(ERROR, (errcode(ERRCODE_RAISE_EXCEPTION), errmsg("phasevec: watch %s has no coarse index for its reader", text_to_cstring(wname)),
 						errhint("Build it with phasevec.ivf_build(watch).")));

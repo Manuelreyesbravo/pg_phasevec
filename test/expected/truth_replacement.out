@@ -138,7 +138,7 @@ SELECT key, round(score::numeric, 3) AS score, state FROM phasevec.find($w$notes
 
 -- find_ivf is the same wrapper over the 0.14 coarse search: its checks pass through unchanged
 SELECT * FROM phasevec.find_ivf($w$notes$w$, 1, ARRAY[100,0,0,0]::smallint[], 2);
-ERROR:  phasevec: find_v2 sweeps the 256-bit codes: pass the question's code256
+ERROR:  phasevec: find_ivf needs the question's 256-bit code: pass p_q256
 DROP EXTENSION pg_phasevec CASCADE;
 NOTICE:  drop cascades to trigger phasevec_watch_1 on table notes
 DROP TABLE notes;
