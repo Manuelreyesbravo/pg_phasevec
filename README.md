@@ -1,7 +1,7 @@
 # pg_phasevec
 
-**Readings with provenance for PostgreSQL: what a sealed reader understood of each row, and
-whether it still holds.**
+**A 0.x preview: vector search in PostgreSQL that notices when a row changed after it was
+embedded, and does not answer from the old embedding.**
 
 > **Status: 0.20.0, a 0.x preview.** pg_phasevec is research software by one author, offered for
 > evaluation by people comfortable reading PostgreSQL extensions. Its interfaces and on-disk
