@@ -4,8 +4,7 @@
  * The guard is a sealed room. What it is, and why each part:
  *
  * - Its own subtransaction, always rolled back: whatever the code queued, took or set (a NOTIFY, a lock, a setting, a
- *   cursor) ends with it. Until the third cut of 0.20.0 a recipe ran with no subtransaction, and a NOTIFY it queued
- *   went out with its caller's COMMIT.
+ *   cursor) ends with it. Without one, a NOTIFY a recipe queued would go out with its caller's COMMIT.
  * - One role, named by the caller of guard_enter: the table's owner for a recipe (as PostgreSQL runs an index
  *   expression in VACUUM, ANALYZE or REINDEX, and with FORCE ROW LEVEL SECURITY not applied to it, as for a foreign-key
  *   check), the author for a proof, the reader for "which rows may I see". Code never runs with the rights of whoever
@@ -299,17 +298,16 @@ set_one(const char *name, const char *value)
  * session: a superuser-only setting (PGC_SUSET) only for a superuser, or a role granted SET on it (pg_parameter_acl),
  * and a placeholder whose library loads later in the proof's session by that library's definition (a superuser-only
  * one is then dropped, with a WARNING, as in the author's session). A setting the author may not set is not set (a
- * WARNING in the log). In the sixteenth cut every recorded setting was set as SUSET: an author that named a
- * superuser-only setting of a library its session had not loaded yet (SET plpgsql.variable_conflict) had it in the
- * proof's session, where it then took effect.
+ * WARNING in the log). Set as SUSET, a superuser-only setting of a library the author's session had not loaded yet
+ * (SET plpgsql.variable_conflict) would be in the proof's session, and take effect there.
  */
 /*
- * A recorded setting is set again exactly, or the proof is not judged. Until this cut
- * one PostgreSQL refused (the author lost the SET privilege it had through a role, by another role's REVOKE; the value
- * names an object its owner dropped since) was dropped with a WARNING, the proof ran with the author's default, and
- * its verdict was recorded for the claim's bind, which still names the setting: 'verified' for settings the proof
- * never ran under. Now the refusal is an ERROR here, the name is kept (guard_env_unreplayed), and the judge records
- * 'unproven' with the reason, never a verdict. "Exactly": the value it has after the SET reads as the one recorded.
+ * A recorded setting is set again exactly, or the proof is not judged. PostgreSQL can refuse one (the author lost
+ * the SET privilege it had through a role, by another role's REVOKE; the value names an object its owner dropped
+ * since). Dropping it with a WARNING would run the proof with the author's default and record its verdict for the
+ * claim's bind, which still names the setting: 'verified' for settings the proof never ran under. So the refusal is
+ * an ERROR here, the name is kept (guard_env_unreplayed), and the judge records 'unproven' with the reason, never a
+ * verdict. "Exactly": the value it has after the SET reads as the one recorded.
  */
 static const char *env_replaying = NULL;	/* the recorded setting being set again: an error now is its refusal */
 
@@ -501,10 +499,10 @@ author_may_set(const struct config_generic *g, Oid author)
  * (a superuser calling the author's own wrapper function). A value a role WITHOUT the author's privileges set
  * (the session of the caller of the author's SECURITY DEFINER function, the startup options of that session, the SET
  * clause of that caller's own function) is not the author's, and is not recorded: the proof's session has the
- * author's own value for it. In the eighteenth cut the value recorded was the session's, read down PostgreSQL's
- * stack past every function's SET clause: a role that could call a wrapper hardened with SET search_path decided the
- * search_path its owner's proof ran with, and its own operator, found there, ran as the owner (a superuser: the
- * caller made itself one).
+ * author's own value for it. Recording the session's value, read down PostgreSQL's stack past every function's SET
+ * clause, would let a role that may call a wrapper hardened with SET search_path decide the search_path its owner's
+ * proof runs with, and its own operator, found there, would run as the owner (a superuser: the caller would make
+ * itself one).
  */
 static bool
 authors_value(const struct config_generic *g, Oid author)
