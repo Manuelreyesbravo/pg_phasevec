@@ -4,7 +4,7 @@ All dates are of the commit that set the version. 0.19.0 was never tagged; what 
 0.20.0. The review-by-review account, with the test that plays each finding, is in
 [doc/review-history.md](doc/review-history.md).
 
-## 0.20.1 -- RELEASE-DATE (preview)
+## 0.20.1 -- 2026-12-06 (preview)
 
 Nothing in the installed SQL changes: `ALTER EXTENSION pg_phasevec UPDATE` runs an empty script.
 
